@@ -19,4 +19,5 @@ export 'src/password_generator/password_generator_config.dart';
 export 'src/signer/export.dart';
 export 'src/slip/slip.dart';
 export 'src/transactions/export.dart';
+export 'src/utils/entropy_generator.dart';
 export 'src/wallet_config/wallet_config.dart';
