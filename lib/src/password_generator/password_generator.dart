@@ -35,7 +35,7 @@ class PasswordGenerator extends Equatable {
   /// SIP-2 derives the suffix from the first six or twelve bits of the SHA-256 digest of the random text.
   ///
   /// Throws [ArgumentError] for lengths below two with checksums enabled or below one with checksums disabled.
-  Password generate(int passwordLength) {
+  Password generate(int passwordLength, {List<int>? additionalEntropy}) {
     int minPasswordLength = passwordGeneratorConfig.checksumEnabled ? 2 : 1;
     if (passwordLength < minPasswordLength) {
       throw ArgumentError('Invalid password length: $passwordLength. It should never be lower than $minPasswordLength');
@@ -43,7 +43,7 @@ class PasswordGenerator extends Equatable {
 
     int checksumCharacterCount = passwordGeneratorConfig.checksumCharactersForLength(passwordLength);
     int randomCharacterCount = passwordLength - checksumCharacterCount;
-    String randomPassword = _generateRandomPassword(randomCharacterCount);
+    String randomPassword = _generateRandomPassword(randomCharacterCount, additionalEntropy);
     String checksumString = passwordGeneratorConfig.checksumEnabled ? _generateChecksum(randomPassword, checksumCharacterCount) : '';
     String password = '$randomPassword$checksumString';
 
@@ -67,13 +67,24 @@ class PasswordGenerator extends Equatable {
     return checksumStringBuffer.toString();
   }
 
-  String _generateRandomPassword(int randomCharacterCount) {
+  String _generateRandomPassword(int randomCharacterCount, List<int>? additionalEntropy) {
     StringBuffer passwordStringBuffer = StringBuffer();
     String characterSet = passwordGeneratorConfig.allowedCharacters;
     Random random = Random.secure();
+    List<int> offsets = additionalEntropy ?? const <int>[];
+    int offsetIndex = 0;
 
     for (int characterIndex = 0; characterIndex < randomCharacterCount; characterIndex++) {
-      passwordStringBuffer.write(characterSet[random.nextInt(characterSet.length)]);
+      bool blockExhaustedBool = offsets.isNotEmpty && offsetIndex == offsets.length;
+      if (blockExhaustedBool) {
+        offsets = Sha256().convert(offsets).byteList;
+        offsetIndex = 0;
+      }
+
+      // Rotating a uniform draw preserves its distribution for any alphabet size.
+      int offset = offsets.isEmpty ? 0 : offsets[offsetIndex++];
+      int index = (random.nextInt(characterSet.length) + offset) % characterSet.length;
+      passwordStringBuffer.write(characterSet[index]);
     }
 
     return passwordStringBuffer.toString();
